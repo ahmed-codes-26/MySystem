@@ -78,7 +78,7 @@ async function seedFinance() {
 export async function withFinanceWrite(work) {
   await initializeFinance();
   return mongoose.connection.transaction(async session => {
-    const settings = await FinanceSettings.findOneAndUpdate({ _id: 'finance' }, { $inc: { revision: 1 } }, { new: true, session });
+    const settings = await FinanceSettings.findOneAndUpdate({ _id: 'finance' }, { $inc: { revision: 1 } }, { returnDocument: 'after', session });
     return work(session, settings);
   });
 }

@@ -12,7 +12,7 @@ export async function api(path, options = {}) {
   try { data = await response.json(); } catch { throw new Error(connectionError); }
   if (!response.ok) {
     if (response.status === 401 && !path.includes('/auth/')) window.dispatchEvent(new Event('session-expired'));
-    throw new Error(data?.error || 'Request failed.');
+    throw Object.assign(new Error(data?.error || 'Request failed.'), { status: response.status });
   }
   if (['/auth/login', '/auth/me'].includes(path) && data?.authenticated !== true) throw new Error('The backend did not confirm authentication. Check the API deployment URL.');
   return data;

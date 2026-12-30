@@ -146,7 +146,7 @@ financeRouter.post('/goals/:id/archive', write(async (req, session, settings) =>
 
 financeRouter.put('/budgets/:categoryId', write(async (req, session) => {
   const data = schema.budget.parse(req.body); await categoryFor(req.params.categoryId, 'expense', session);
-  return clean(await Budget.findOneAndUpdate({ categoryId: req.params.categoryId }, { $set: data }, { upsert: true, new: true, runValidators: true, session }));
+  return clean(await Budget.findOneAndUpdate({ categoryId: req.params.categoryId }, { $set: data }, { upsert: true, returnDocument: 'after', runValidators: true, session }));
 }));
 financeRouter.delete('/budgets/:categoryId', write(async (req, session) => { empty(req); await Budget.deleteOne({ categoryId: req.params.categoryId }, { session }); return { ok: true }; }));
 

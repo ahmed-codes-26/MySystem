@@ -1,6 +1,6 @@
 {
   "scope": "Isolated test server; not a deployed penetration test",
-  "generatedAt": "2026-11-01T15:00:36.393Z",
+  "generatedAt": "2026-12-30T13:08:22.965Z",
   "routes": [
     {
       "method": "GET",
@@ -240,6 +240,31 @@
     {
       "method": "DELETE",
       "path": "/api/finance/owed/:id",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memories",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memories/:id",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "POST",
+      "path": "/api/memories",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/memories/:id",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/memories/:id",
       "authentication": "401 without session verified"
     }
   ]

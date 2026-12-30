@@ -6,9 +6,10 @@ import jwt from 'jsonwebtoken';
 import { writeFile } from 'node:fs/promises';
 import { app } from '../src/app.js';
 import { financeRouter } from '../src/financeRoutes.js';
+import { memoryRouter } from '../src/memoryRoutes.js';
 import { config } from '../src/config.js';
 import { COOKIE, issue } from '../src/auth.js';
-import { Session, Password, LoginAttempt } from '../src/models.js';
+import { Session, Password, LoginAttempt, Memory } from '../src/models.js';
 import { encrypt, decrypt } from '../src/encryption.js';
 
 const database = `audit_test_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
@@ -23,7 +24,11 @@ try {
   const base = `http://127.0.0.1:${server.address().port}`;
   const request = (path, method = 'GET', body, extra = {}) => fetch(base + path, { method, headers: { ...headers, ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
   const routes = app.router.stack.filter(layer => layer.route && String(layer.route.path).startsWith('/api/')).flatMap(layer => Object.keys(layer.route.methods).map(method => [method.toUpperCase(), layer.route.path]));
-  for (const layer of financeRouter.stack.filter(layer => layer.route)) for (const method of Object.keys(layer.route.methods)) routes.push([method.toUpperCase(), '/api/finance' + layer.route.path]);
+  for (const [prefix, router] of [['/api/finance', financeRouter], ['/api/memories', memoryRouter]]) {
+    for (const layer of router.stack.filter(layer => layer.route)) {
+      for (const method of Object.keys(layer.route.methods)) routes.push([method.toUpperCase(), prefix + (layer.route.path === '/' ? '' : layer.route.path)]);
+    }
+  }
   let protectedRoutes = 0;
   for (const [method, route] of routes.filter(([, path]) => !['/api/health', '/api/auth/login'].includes(path))) {
     const path = route.replace(/:[A-Za-z]+/g, 'missing');
@@ -33,11 +38,45 @@ try {
   }
   assert.ok(protectedRoutes >= 40);
   assert.equal((await request('/api/health')).status, 200);
+  assert.equal((await fetch(base + '/api/memories', { method: 'POST', headers, body: '{bad json' })).status, 401);
   const login = await request('/api/auth/login', 'POST', { password: fakePassword });
   assert.equal(login.status, 200);
   const setCookie = login.headers.get('set-cookie'); assert.match(setCookie, /HttpOnly/); assert.match(setCookie, /SameSite=Lax/);
   const cookie = setCookie.split(';')[0], token = decodeURIComponent(cookie.split('=')[1]), payload = jwt.verify(token, config.JWT_SECRET);
   const authenticated = { cookie };
+  const memory = async (path = '', method = 'GET', body, status = 200) => {
+    const response = await request(`/api/memories${path}`, method, body, authenticated);
+    assert.equal(response.status, status, `${method} /api/memories${path}`);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    return response.json();
+  };
+  const personInput = { kind: 'person', title: 'Synthetic Friend', relationship: 'School friend', text: 'Private biography.' };
+  const person = await memory('', 'POST', personInput, 201);
+  const storyInput = { kind: 'story', title: 'First day', happenedOn: '2024-02-29', personIds: [person.id], text: 'Private story.\nSecond paragraph.' };
+  const story = await memory('', 'POST', storyInput, 201);
+  assert.equal(story.text, storyInput.text);
+  assert.equal((await memory(`/${person.id}`)).text, personInput.text);
+  const memoryIndex = await memory();
+  assert.equal(memoryIndex.length, 2);
+  assert.ok(memoryIndex.every(item => !('text' in item)));
+  const storedMemory = await Memory.findOne({ id: person.id }).lean();
+  assert.equal(JSON.stringify(storedMemory).includes(person.title), false);
+  assert.equal(JSON.stringify(storedMemory).includes(person.text), false);
+  assert.equal(decrypt(storedMemory.encryptedText, `memory:person:${person.id}:text`), person.text);
+  await memory('', 'POST', { ...storyInput, happenedOn: '2025-02-29' }, 400);
+  await memory('', 'POST', { ...storyInput, personIds: [person.id, person.id] }, 400);
+  await memory('', 'POST', { ...storyInput, personIds: [story.id] }, 409);
+  await memory('', 'POST', { ...personInput, unknown: true }, 400);
+  await memory('', 'POST', { ...personInput, text: 'x'.repeat(15001) }, 400);
+  const edits = await Promise.all(['The first day', 'The second day'].map(title => request(`/api/memories/${story.id}`, 'PATCH', { ...storyInput, title, version: story.version }, authenticated)));
+  assert.deepEqual(edits.map(response => response.status).sort(), [200, 409]);
+  const editedStory = await edits.find(response => response.ok).json();
+  assert.equal(editedStory.version, story.version + 1);
+  await memory(`/${person.id}`, 'DELETE');
+  await memory(`/${person.id}`, 'GET', undefined, 404);
+  assert.equal((await memory(`/${story.id}`)).title, editedStory.title);
+  await memory(`/${story.id}`, 'DELETE');
+  assert.deepEqual(await memory(), []);
   const me = await request('/api/auth/me', 'GET', undefined, authenticated);
   assert.equal(me.status, 200); assert.equal(me.headers.get('set-cookie'), null, 'fresh sessions should not write/renew on every read');
   assert.match(me.headers.get('cache-control'), /no-store/); assert.equal(me.headers.get('x-frame-options'), 'DENY');
@@ -100,7 +139,7 @@ try {
   assert.equal(limited, true);
   assert.ok(await LoginAttempt.countDocuments() >= 2);
   await writeFile(new URL('../../docs/security-endpoints.json',import.meta.url),JSON.stringify({scope:'Isolated test server; not a deployed penetration test',generatedAt:new Date().toISOString(),routes:routes.map(([method,path])=>({method,path,authentication:['/api/auth/login','/api/health'].includes(path)?'public':'401 without session verified'}))},null,2)+'\n');
-  console.log(JSON.stringify({ protectedRoutesChecked: protectedRoutes, result: 'passed', checks: ['JWT tampering/expiry/roles', 'CSRF/origin/Host spoofing', 'JSON/body limits/injection', 'vault summaries/detail/encryption', 'logout revocation', 'durable login throttling', 'CSP/cache/secret-file protection'] }));
+  console.log(JSON.stringify({ protectedRoutesChecked: protectedRoutes, result: 'passed', checks: ['JWT tampering/expiry/roles', 'CSRF/origin/Host spoofing', 'JSON/body limits/injection', 'vault summaries/detail/encryption', 'Memories lifecycle, private summaries, and concurrent edits', 'logout revocation', 'durable login throttling', 'CSP/cache/secret-file protection'] }));
 } finally {
   if (server) await new Promise(resolve => server.close(resolve));
   if (mongoose.connection.readyState === 1 && mongoose.connection.name === database && /^audit_test_[a-f0-9]{24}$/.test(database)) await mongoose.connection.dropDatabase();

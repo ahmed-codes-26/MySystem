@@ -1,5 +1,20 @@
 # Security and performance audit — 1 November 2026
 
+## Follow-up audit, 30 December 2026
+
+The follow-up reviewed the application source across authentication, browser request protection, Habits, Finance, Passwords, and the new Memories routes. Tests used the built application and isolated MongoDB databases containing synthetic records. The review covered application code and dependencies. Public hosting settings, live response headers, infrastructure access, and backup recovery still need deployment verification.
+
+| Finding | Correction |
+| --- | --- |
+| The registry flagged MongoDB, Mongoose, Vite and semver. The reported issues included MongoDB driver traffic validation and Vite development-server exposure. | The lockfile uses Mongoose 9.14.1 with MongoDB driver 7.10.1, Vite 7.3.8, and patched semver 6 and 7 versions. The driver requires MongoDB 4.4 or newer. `npm audit` reported zero known advisories after the upgrade. [MongoDB advisory](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c) · [Vite advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) · [semver advisory](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) · [Mongoose migration guide](https://mongoosejs.com/docs/migrating_to_9.html) |
+| The durable login limiter budgeted each IPv6 address separately. Rotating addresses in one network could consume the owner-wide limit. | The durable counter now uses the same IPv6 subnet grouping as the process-local limiter. API rate limiting runs before JSON parsing, and protected routes parse request bodies after verifying the session. |
+| Two overlapping vault writes could overwrite each other. Transient failures during a session check could also discard an open form. | Vault updates compare the current database record before writing and return a conflict when it has changed. The client sends the user to sign-in after a confirmed session rejection and keeps the open workspace during transient failures. [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) |
+| Biographies and stories may contain private information about other people. | Memories uses the existing owner session, strict schemas, no-store API responses, and record-bound encryption at rest. Lists return summaries and opening an entry loads its text. Records use the configured server encryption key with a separate Memories context. Editing an outdated entry returns a conflict. [OWASP input validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html) |
+
+Verification passed for all 55 unit tests, the production build, and the Finance and security integration suites. The security suite checked authentication on 51 protected method and path combinations, including the five new Memories routes. Chrome checks verified sign-in, saving, reading, searching, editing, linking, profile deletion, and persistence after reload at desktop and 390px mobile widths. [Endpoint inventory](security-endpoints.json)
+
+Owner login still uses one factor. The running server can decrypt Passwords and Memories using the configured key. The library loads all encrypted entry summaries for its owner, so its list and search work increases with the number of entries.
+
 ## Scope and result
 
 Reviewed the React client, Express middleware, every registered API route, MongoDB models and Finance calculations, secret handling, configuration, dependencies and production build. Tested hostile requests against an isolated local Express server using temporary Atlas databases. Reviewed the running Finance page at desktop and 390px mobile width. This is a code review and regression audit, not an independent penetration test of a public deployment. No application can be guaranteed impossible to compromise.
