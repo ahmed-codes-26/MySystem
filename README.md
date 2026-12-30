@@ -8,6 +8,7 @@ A personal workspace for habit tracking, financial organization, account credent
 - **Finance:** income and expenses, balances, savings goals, monthly budgets, recurring payments and owed amounts. Values use whole Pakistani rupees. No bank connections or real money transfers.
 - **Passwords:** searchable accounts, pinned favorites, custom fields, password generation and encrypted storage.
 - **Memories:** searchable biographies and stories, optional story dates, and links between stories and people. Deleting a profile preserves its stories.
+- **Year Letter:** an animated envelope for a reflection and next-year plans. Confirm with your owner password to seal it until December 31, 2027 in the app’s configured timezone.
 - **Appearance:** consistent typography, mobile layouts and Tangerine, Raspberry and Pure Ink themes.
 
 This is a single-owner application. Multi-user accounts, MFA and password recovery are not implemented.
@@ -107,7 +108,7 @@ Do not expose the Vite development server publicly. A static-only hosting servic
 
 Private endpoints require a signed JWT cookie backed by a revocable server-side session. Sessions have a seven-day idle expiry and a 30-day absolute limit. Production cookies use Secure, HttpOnly, SameSite and the `__Host-` prefix. Login attempts have persistent throttling. Mutating requests require JSON, a custom header and trusted browser origins; request schemas reject unexpected input.
 
-Passwords and Memories use AES-256-GCM with authenticated record IDs and distinct encryption contexts. List views load summaries and fetch full content when the owner opens a record. The server holds the key and decrypts these records for the owner. Financial records rely on database storage encryption and transport TLS.
+Passwords, Memories, and Year Letter use AES-256-GCM with authenticated record IDs and distinct encryption contexts. The server holds the key and decrypts records for the owner. The Year Letter API releases its text on or after the opening date and requires password confirmation for each save. Financial records rely on database storage encryption and transport TLS.
 
 No system is guaranteed immune to compromise. Single-factor login, host security, browser/device security, database permissions and backup handling remain material considerations. The audit documents tested controls and deployment limitations, not a certification of a public deployment.
 

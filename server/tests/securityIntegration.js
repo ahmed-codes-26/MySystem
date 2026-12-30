@@ -7,9 +7,10 @@ import { writeFile } from 'node:fs/promises';
 import { app } from '../src/app.js';
 import { financeRouter } from '../src/financeRoutes.js';
 import { memoryRouter } from '../src/memoryRoutes.js';
+import { yearLetterRouter } from '../src/yearLetterRoutes.js';
 import { config } from '../src/config.js';
 import { COOKIE, issue } from '../src/auth.js';
-import { Session, Password, LoginAttempt, Memory } from '../src/models.js';
+import { Session, Password, LoginAttempt, Memory, YearLetter } from '../src/models.js';
 import { encrypt, decrypt } from '../src/encryption.js';
 
 const database = `audit_test_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
@@ -24,7 +25,7 @@ try {
   const base = `http://127.0.0.1:${server.address().port}`;
   const request = (path, method = 'GET', body, extra = {}) => fetch(base + path, { method, headers: { ...headers, ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
   const routes = app.router.stack.filter(layer => layer.route && String(layer.route.path).startsWith('/api/')).flatMap(layer => Object.keys(layer.route.methods).map(method => [method.toUpperCase(), layer.route.path]));
-  for (const [prefix, router] of [['/api/finance', financeRouter], ['/api/memories', memoryRouter]]) {
+  for (const [prefix, router] of [['/api/finance', financeRouter], ['/api/memories', memoryRouter], ['/api/year-letter', yearLetterRouter]]) {
     for (const layer of router.stack.filter(layer => layer.route)) {
       for (const method of Object.keys(layer.route.methods)) routes.push([method.toUpperCase(), prefix + (layer.route.path === '/' ? '' : layer.route.path)]);
     }
@@ -44,6 +45,52 @@ try {
   const setCookie = login.headers.get('set-cookie'); assert.match(setCookie, /HttpOnly/); assert.match(setCookie, /SameSite=Lax/);
   const cookie = setCookie.split(';')[0], token = decodeURIComponent(cookie.split('=')[1]), payload = jwt.verify(token, config.JWT_SECRET);
   const authenticated = { cookie };
+
+  const yearLetter = '/api/year-letter';
+  const text = { reflection: 'Synthetic reflection.\nSecond line.', plans: 'Synthetic future plans.' };
+  const initialLetter = await (await request(yearLetter, 'GET', undefined, authenticated)).json();
+  assert.equal(initialLetter.state, 'empty');
+  const localDate = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeStyle: 'short', timeZone: initialLetter.timeZone });
+  assert.equal(localDate.format(new Date(initialLetter.opensAt)), 'December 31, 2027 at 12:00 AM');
+  assert.equal((await request(yearLetter + '/content', 'GET', undefined, authenticated)).status, 404);
+  assert.equal((await request(yearLetter, 'POST', { ...text, password: fakePassword, opensAt: initialLetter.serverNow }, authenticated)).status, 400);
+  assert.equal((await request(yearLetter, 'POST', { ...text, password: 'wrong' }, authenticated)).status, 403);
+  assert.equal(await YearLetter.countDocuments(), 0);
+  const seals = await Promise.all([0, 1].map(() => request(yearLetter, 'POST', { ...text, password: fakePassword }, authenticated)));
+  assert.deepEqual(seals.map(response => response.status).sort(), [201, 409]);
+  const sealResponse = seals.find(response => response.ok);
+  assert.match(sealResponse.headers.get('cache-control'), /no-store/);
+  const savedLetter = await sealResponse.json();
+  assert.equal(savedLetter.opensAt, initialLetter.opensAt);
+  assert.equal('reflection' in savedLetter, false);
+  const storedLetter = await YearLetter.findOne().lean();
+  const letterContext = date => `year-letter:${storedLetter._id}:${date.toISOString()}`;
+  assert.deepEqual(decrypt(storedLetter.encrypted, letterContext(storedLetter.opensAt)), text);
+  assert.ok(!JSON.stringify(storedLetter).includes(text.plans));
+  assert.ok(!JSON.stringify(storedLetter).includes(fakePassword));
+
+  // Move only the synthetic record across the server's read boundary so the
+  // suite verifies both sides regardless of when it runs.
+  async function setFixtureOpenTime(opensAt) {
+    await YearLetter.updateOne({ _id: storedLetter._id }, { $set: { opensAt, encrypted: encrypt(text, letterContext(opensAt)) } });
+  }
+  await setFixtureOpenTime(new Date(Date.now() + 60000));
+  const sealedStatus = await (await request(yearLetter, 'GET', undefined, authenticated)).json();
+  assert.equal(sealedStatus.state, 'sealed');
+  assert.equal('plans' in sealedStatus, false);
+  assert.equal((await request(yearLetter + '/content', 'GET', undefined, authenticated)).status, 423);
+  assert.equal((await request(yearLetter + '/content', 'PATCH', { ...text, password: fakePassword, version: 1 }, authenticated)).status, 423);
+  await setFixtureOpenTime(new Date(Date.now() - 1000));
+  assert.equal((await (await request(yearLetter, 'GET', undefined, authenticated)).json()).state, 'available');
+  const openedLetter = await request(yearLetter + '/content', 'GET', undefined, authenticated);
+  assert.match(openedLetter.headers.get('cache-control'), /no-store/);
+  assert.deepEqual(await openedLetter.json(), { ...text, version: 1 });
+  const updatedLetter = { ...text, plans: 'Updated synthetic plans.' };
+  const edit = await request(yearLetter + '/content', 'PATCH', { ...updatedLetter, password: fakePassword, version: 1 }, authenticated);
+  assert.equal(edit.status, 200);
+  assert.deepEqual(await edit.json(), { ...updatedLetter, version: 2 });
+  assert.equal((await request(yearLetter + '/content', 'PATCH', { ...text, password: fakePassword, version: 1 }, authenticated)).status, 409);
+
   const memory = async (path = '', method = 'GET', body, status = 200) => {
     const response = await request(`/api/memories${path}`, method, body, authenticated);
     assert.equal(response.status, status, `${method} /api/memories${path}`);
@@ -139,7 +186,7 @@ try {
   assert.equal(limited, true);
   assert.ok(await LoginAttempt.countDocuments() >= 2);
   await writeFile(new URL('../../docs/security-endpoints.json',import.meta.url),JSON.stringify({scope:'Isolated test server; not a deployed penetration test',generatedAt:new Date().toISOString(),routes:routes.map(([method,path])=>({method,path,authentication:['/api/auth/login','/api/health'].includes(path)?'public':'401 without session verified'}))},null,2)+'\n');
-  console.log(JSON.stringify({ protectedRoutesChecked: protectedRoutes, result: 'passed', checks: ['JWT tampering/expiry/roles', 'CSRF/origin/Host spoofing', 'JSON/body limits/injection', 'vault summaries/detail/encryption', 'Memories lifecycle, private summaries, and concurrent edits', 'logout revocation', 'durable login throttling', 'CSP/cache/secret-file protection'] }));
+  console.log(JSON.stringify({ protectedRoutesChecked: protectedRoutes, result: 'passed', checks: ['JWT tampering/expiry/roles', 'CSRF/origin/Host spoofing', 'JSON/body limits/injection', 'vault summaries/detail/encryption', 'Memories lifecycle, private summaries, and concurrent edits', 'Year Letter password, seal, and unlock checks', 'logout revocation', 'durable login throttling', 'CSP/cache/secret-file protection'] }));
 } finally {
   if (server) await new Promise(resolve => server.close(resolve));
   if (mongoose.connection.readyState === 1 && mongoose.connection.name === database && /^audit_test_[a-f0-9]{24}$/.test(database)) await mongoose.connection.dropDatabase();

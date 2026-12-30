@@ -10,6 +10,7 @@ MySystem is a private web workspace for one owner. It brings daily habits, perso
 | **Finance** | Records income and expenses in whole Pakistani rupees. Tracks balances, savings goals, monthly budgets, recurring payments, and money owed. Supports internal transfers between available funds, savings, and goals. | Understand where money went, what is set aside, and what still needs to be paid. All balances and transfers are entries in a personal ledger. |
 | **Passwords** | Stores account names, logins, passwords, and custom fields. Supports search, pinned accounts, password generation, and controlled reveal and copy actions. | Find the correct account details when needed and generate unique passwords for different services. |
 | **Memories** | Keeps searchable biographies and stories. A profile can include a relationship and biography. A story can have an optional date and links to people. | Preserve details about family and friends and return to the moments you shared. Deleting a profile preserves the stories that linked to it. |
+| **Year Letter** | Opens an animated envelope for a year-end reflection and plans for the following year. Saving requires your MySystem password and seals the letter until December 31, 2027 in the app’s timezone. | Write a private letter to your future self and return to it when the countdown ends. |
 | **Settings** | Creates, edits, archives, restores, and deletes habits. Switches between the Tangerine, Raspberry, and Pure Ink themes. | Keep the workspace aligned with your current routines. Archiving a habit preserves its history, and later name or weight changes preserve the original snapshots for recorded entries. |
 
 ## How the application is built
@@ -40,9 +41,10 @@ Finance calculates balances from ledger entries. MongoDB transactions keep linke
 | --- | --- |
 | **Passwords** | Encrypts records with AES-256-GCM before saving them to MongoDB. Account lists return summaries, which can include a username or email. The selected account’s full fields load on demand. Revealed values hide after 10 seconds, and the browser attempts to clear an unchanged copied value after 30 seconds when clipboard permissions allow it. Loaded vault details are cleared when the MySystem tab becomes hidden. |
 | **Memories** | Encrypts names, relationships, story dates, links, and the entry text before saving them. The library fetches summaries, and the reading pane fetches the full text for the selected entry. Record IDs are bound to the encrypted data. The database still records entry types, IDs, and creation and update times. |
+| **Year Letter** | Encrypts the reflection and plans before saving them. Before the opening date, the API returns countdown information and blocks requests to read or edit the text. Owner password confirmation is required to save the letter or edit it after it opens. |
 | **Habits and Finance** | Restricts access through the owner session. These modules rely on database and hosting controls for encryption at rest, with TLS configured for production database connections. Finance transactions and Habit history snapshots protect record consistency. |
 
-Passwords and Memories use the same configured server key with distinct encryption contexts. The running server can decrypt them when serving the owner. Protecting the backend and keeping the encryption key separate from database backups are therefore part of protecting both modules. [Security model and configuration](../README.md#security-model)
+Passwords, Memories, and Year Letter use the same configured server key with distinct encryption contexts. The running server can decrypt the records when serving the owner. Protecting the backend and keeping the encryption key separate from database backups protects all three modules. [Security model and configuration](../README.md#security-model)
 
 ## Security work completed in the latest audit
 

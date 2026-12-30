@@ -1,6 +1,6 @@
 {
   "scope": "Isolated test server; not a deployed penetration test",
-  "generatedAt": "2026-12-30T13:08:22.965Z",
+  "generatedAt": "2026-12-30T13:49:48.403Z",
   "routes": [
     {
       "method": "GET",
@@ -265,6 +265,26 @@
     {
       "method": "DELETE",
       "path": "/api/memories/:id",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "GET",
+      "path": "/api/year-letter",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "POST",
+      "path": "/api/year-letter",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "GET",
+      "path": "/api/year-letter/content",
+      "authentication": "401 without session verified"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/year-letter/content",
       "authentication": "401 without session verified"
     }
   ]

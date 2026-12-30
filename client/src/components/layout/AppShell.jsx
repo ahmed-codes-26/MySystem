@@ -6,7 +6,7 @@ import { useLocation } from 'react-router';
 import { useCallback, useState } from 'react';
 import Sidebar from './Sidebar';
 import Icon from '../Icon';
-const pageNames = { '/finance': 'Finance', '/passwords': 'Passwords', '/memories': 'Memories', '/settings': 'Settings' };
+const pageNames = { '/finance': 'Finance', '/passwords': 'Passwords', '/memories': 'Memories', '/year-letter': 'Year Letter', '/settings': 'Settings' };
 export default function AppShell({ children }) {
   const [booting,setBooting]=useState(true);
   const ready=useCallback(()=>setBooting(false),[]);
