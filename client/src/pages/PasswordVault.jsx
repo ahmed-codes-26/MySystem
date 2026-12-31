@@ -1,7 +1,8 @@
 import Button from '../components/Button';
 import PageSkeleton from '../components/PageSkeleton';
 import {createPortal} from 'react-dom';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useContext,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {AppReadyContext} from '../context/AppReadyContext';
 import Modal from '../components/Modal';
 import Icon from '../components/Icon';
 import AccountForm from '../components/AccountForm';
@@ -11,6 +12,7 @@ import {accountInitials,accountUsername} from '../utils/passwordAccounts';
 import {copyAccountValue} from '../utils/accountClipboard';
 
 export default function PasswordVault(){
+ const ready=useContext(AppReadyContext);
  const [headerTarget,setHeaderTarget]=useState(null);
  useEffect(()=>{setHeaderTarget(document.getElementById('page-actions'));},[]);
  const vault=useVault();const [search,setSearch]=useState(''),[selectedId,setSelectedId]=useState(null),[form,setForm]=useState(null),[deleting,setDeleting]=useState(false),[revealed,setRevealed]=useState({}),[message,setMessage]=useState(''),[copyError,setCopyError]=useState('');
@@ -19,6 +21,8 @@ export default function PasswordVault(){
  const categories=useMemo(()=>[...new Set(['Personal','Work','Finance','Social','Other',...vault.records.map(r=>r.category||'Other')])],[vault.records]);
  const filtered=useMemo(()=>vault.records.filter(r=>[r.name,accountUsername(r)].some(v=>v.toLowerCase().includes(search.toLowerCase().trim()))).sort((a,b)=>Number(Boolean(b.favorite))-Number(Boolean(a.favorite))||a.name.localeCompare(b.name)),[vault.records,search]);
  const selected=filtered.find(r=>r.id===selectedId)||filtered[0]||null;
+ const initialContentReady=headerTarget&&!vault.loading&&(!selected||detail?.id===selected.id||Boolean(detailError));
+ useLayoutEffect(()=>{if(initialContentReady)ready();},[initialContentReady,ready]);
  const clearReveals=()=>{Object.values(revealTimers.current).forEach(clearTimeout);revealTimers.current={};setRevealed({});};
  useEffect(()=>{const shortcut=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){e.preventDefault();searchRef.current?.focus();searchRef.current?.select();}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[]);
  useEffect(()=>{clearReveals();setCopyError('');},[selected?.id,selected?.updatedOn]);

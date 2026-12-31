@@ -3,7 +3,7 @@ import Button from './Button';
 import Icon from './Icon';
 import Modal from './Modal';
 
-export default function MemoryEditor({ entry, people, close, save }) {
+export default function MemoryEditor({ entry, people, open, close, onExited, save }) {
   const isPerson = entry.kind === 'person';
   const label = `${entry.id ? 'Edit' : isPerson ? 'Add' : 'Write'} ${isPerson ? 'person' : 'story'}`;
   const [draft, setDraft] = useState(() => isPerson ? {
@@ -47,7 +47,7 @@ export default function MemoryEditor({ entry, people, close, save }) {
     }
   }
 
-  return <Modal label={label} className="memory-dialog" initialFocus="[name=title]" onClose={cancel}>
+  return <Modal open={open} label={label} className="memory-dialog" initialFocus="[name=title]" onClose={cancel} onExited={onExited}>
     <form className="memory-form card" onSubmit={submit}>
       <div className="memory-form-heading">
         <h2>{label}</h2>

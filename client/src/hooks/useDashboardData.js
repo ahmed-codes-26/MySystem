@@ -1,5 +1,5 @@
 import {AppReadyContext} from '../context/AppReadyContext';
-import {useContext,useEffect,useRef,useState} from 'react';
+import {useContext,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {api,send} from '../api/client';
 export default function useDashboardData(options) {
  const habitsOnly=options?.habitsOnly===true;
@@ -7,7 +7,7 @@ export default function useDashboardData(options) {
  const normalize=value=>habitsOnly?{habits:value,entries:{},sleep:{}}:value;
  const ready=useContext(AppReadyContext);
  const [data,setData]=useState({habits:[],entries:{},sleep:{}}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false);const chains=useRef({});
- useEffect(()=>{if(!loading)ready();},[loading,ready]);
+ useLayoutEffect(()=>{if(!loading)ready();},[loading,ready]);
  async function refresh(){const next=normalize(await api(path));setData(next);return next;}
  useEffect(()=>{let active=true;api(path).then(normalize).then(next=>{if(active)setData(next);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[path]);
  async function mutate(path,method,body){if(busy)return false;setBusy(true);try{await send(path,method,body);await refresh();setError('');return true;}catch(e){setError(e.message);return false;}finally{setBusy(false);}}

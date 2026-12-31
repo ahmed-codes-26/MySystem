@@ -422,10 +422,11 @@ html, body, #root { height: 100%; overflow: hidden; }
 .sidebar-bottom > nav { margin-bottom: 12px; }
 .settings-heading { padding: 3px 0; }
 .themed-dialog { position: fixed; inset: 0; border: 0; padding: 0; margin: 16px auto auto; background: transparent; color: inherit; text-align: left; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
-html:has(.themed-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+.themed-dialog, .themed-dialog * { scrollbar-width: none; }
+.themed-dialog::-webkit-scrollbar, .themed-dialog *::-webkit-scrollbar { display: none; }
 .themed-dialog > * { min-width: 0; max-width: 100%; }
 .themed-dialog .app-select .theme-options { position: static; width: 100%; min-width: 0; max-width: 100%; margin-top: 6px; }
-.themed-dialog::backdrop { background: #11111455; }
+.themed-dialog::backdrop { background: var(--dialog-backdrop, #11111455); }
 .edit-habit-dialog { width: 760px; }
 .edit-habit-dialog .habit-editor { width: 100%; }
 .confirmation-toast { width: 430px; margin: auto 24px 24px auto; }
@@ -477,16 +478,17 @@ html:has(.themed-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 }
 
 /* Pointer hover stays off touch screens; press feedback works on both. */
-@keyframes soft-appear { from { opacity: 0; transform: scale(.99); } to { opacity: 1; transform: scale(1); } }
+@keyframes soft-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes page-arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes modal-appear { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
 @keyframes modal-disappear { to { opacity: 0; transform: scale(.97); } }
-@keyframes backdrop-appear { from { background: transparent; } to { background: #11111455; } }
+@keyframes backdrop-appear { from { background: transparent; } }
 @keyframes backdrop-disappear { to { background: transparent; } }
 .modal-enter { animation: modal-appear .2s ease-out both; }
 .modal-enter::backdrop { animation: backdrop-appear .2s ease-out both; }
 .modal-exit { animation: modal-disappear .16s ease-in both; pointer-events: none; }
 .modal-exit::backdrop { animation: backdrop-disappear .16s ease-in both; }
-.page-enter { animation: soft-appear .3s ease-out both; }
+.page-enter { animation: page-arrive .3s ease-out; }
 .scroll-ready { opacity: 0; transition: opacity .4s ease-out; }
 .scroll-ready.scroll-visible { opacity: 1; }
 .app-main { scroll-behavior: smooth; }
@@ -705,17 +707,43 @@ html:has(.themed-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
  .page-actions { order: 2; }
 }
 .skeleton-account-row { height: 58px; margin-top: 16px; }
-.shell-skeleton { position: fixed; inset: 0; z-index: 25; background: #fff; }
-.shell-skeleton .app-main { pointer-events: none; }
-.skeleton-sidebar { pointer-events: none; }
+.shell-skeleton { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
 .skeleton-brand { width: 150px; min-height: 30px; margin: 6px; }
 .skeleton-nav { display: flex; flex-direction: column; gap: 13px; margin-top: 50px; }
 .skeleton-nav .skeleton-bar { min-height: 40px; }
 .skeleton-sidebar-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
 .skeleton-heading { width: 140px; min-height: 22px; }
-.shell-boot-content.booting { visibility: hidden; pointer-events: none; }
-.shell-boot-content.boot-ready { animation: soft-appear .25s ease-out; }
-@media (max-width: 767px) { .skeleton-sidebar { display: none; } }
+.skeleton-menu { display: none; }
+.skeleton-actions { gap: 8px; }
+.skeleton-actions .skeleton-bar { width: 106px; }
+.skeleton-actions--finance .skeleton-bar:last-child { width: 166px; }
+.skeleton-transactions { display: grid; gap: 14px; }
+.skeleton-transaction-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; min-height: 36px; }
+.skeleton-transaction-filters { display: grid; grid-template-columns: 1.2fr 1fr 1fr .5fr; gap: 8px; width: min(100%, 568px); }
+.skeleton-finance-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.skeleton-finance-stats .skeleton-progress { display: grid; gap: 10px; }
+.skeleton-tips { max-width: 920px; margin-inline: auto; }
+.skeleton-tips .skeleton-transaction-heading .skeleton-bar:last-child { width: 94px; }
+.shell-navigation.booting, .shell-boot-content.booting { visibility: hidden; pointer-events: none; }
+.boot-ready > .sidebar, .boot-ready .topbar, .boot-ready .page-footer { animation: soft-appear .3s ease-out; }
+@media (max-width: 1250px) { .skeleton-finance-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 768px) and (max-width: 1050px) {
+ .shell-skeleton .topbar:has(.skeleton-actions--finance) { height: auto; min-height: 72px; }
+ .shell-skeleton .nav-main:has(.skeleton-actions--finance) { flex-wrap: wrap; padding: 12px 0; }
+ .skeleton-actions--finance { flex: 1 1 100%; }
+}
+@media (max-width: 767px) {
+ .skeleton-sidebar { display: none; }
+ .shell-skeleton .topbar .nav-main { grid-template-columns: 1fr auto; }
+ .skeleton-menu { display: block; width: 32px; min-height: 32px; }
+ .skeleton-actions--finance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+ .skeleton-actions--finance .skeleton-bar { width: 100%; min-height: 32px; }
+ .skeleton-actions--finance .skeleton-bar:last-child { grid-area: 1 / 1 / 2 / -1; width: 100%; min-height: 42px; }
+ .skeleton-actions:not(.skeleton-actions--finance) .skeleton-bar { width: 100%; }
+ .skeleton-transaction-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .skeleton-transaction-filters .skeleton-bar:first-child { grid-column: 1 / -1; }
+ .skeleton-transaction-filters .skeleton-bar:last-child { width: 68px; min-height: 18px; }
+}
 /* Placement only; appearance and interaction live in Button.css. */
 .sidebar nav > .btn { width: 100%; justify-content: flex-start; }
 .sidebar-bottom > .btn { width: 100%; justify-content: flex-start; }

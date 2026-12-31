@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { api, send } from '../api/client';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
@@ -125,7 +125,7 @@ export default function YearLetter() {
     return () => request.abort();
   }, [refresh]);
 
-  useEffect(() => { if (snapshot || error) ready(); }, [snapshot, error, ready]);
+  useLayoutEffect(() => { if (snapshot || error) ready(); }, [snapshot, error, ready]);
 
   const writing = snapshot?.state === 'empty' || editing;
   const dirty = writing && sections.some(({ name }) => draft[name] !== (letter?.[name] ?? ''));
@@ -237,8 +237,8 @@ export default function YearLetter() {
         }}><Icon name="edit" size={17}/>Edit letter</Button></div>
       </article>
     </div>}
-    {confirming && <Modal className="year-confirm-dialog" label="Confirm your password" initialFocus="input" onClose={closeConfirmation}>
-      <form className="card year-confirm-form" onSubmit={save}>
+    <Modal open={confirming} className="year-confirm-dialog" label="Confirm your password" initialFocus="input" onClose={closeConfirmation}>
+      {confirming && <form className="card year-confirm-form" onSubmit={save}>
         <h2>Confirm your password</h2>
         <p>{willSeal ? `Your letter will stay sealed until ${dateLabel}.` : 'Enter your MySystem password to save your letter.'}</p>
         <label>MySystem password<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} maxLength={200} required disabled={saving}/></label>
@@ -247,7 +247,7 @@ export default function YearLetter() {
           <Button disabled={saving} onClick={closeConfirmation}>Cancel</Button>
           <Button type="submit" variant="primary" loading={saving}>{willSeal ? 'Seal letter' : 'Save letter'}</Button>
         </div>
-      </form>
-    </Modal>}
+      </form>}
+    </Modal>
   </div>;
 }

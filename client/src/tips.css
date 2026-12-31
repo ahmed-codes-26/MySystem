@@ -1,0 +1,41 @@
+.tips-page { display: grid; gap: 22px; max-width: 920px; margin-inline: auto; }
+.tips-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+.tips-heading p { margin-top: 6px; color: var(--muted); }
+.tips-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.tips-search { position: relative; flex: 1 1 180px; min-width: 0; }
+.tips-search svg { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
+.tips-search input, .tips-form input[name='title'], .tips-form textarea {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+}
+.tips-search input { width: 100%; padding-left: 38px; }
+.tips-filters .app-select summary, .tips-category-field .app-select summary { min-height: 42px; }
+.tips-list { display: grid; gap: 10px; }
+.tips-list > .btn { justify-self: start; }
+.tip-note summary { display: flex; align-items: center; gap: 10px; min-height: 55px; padding: 10px 15px; cursor: pointer; }
+.tip-note summary::-webkit-details-marker { display: none; }
+.tip-note summary:hover { background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
+.tip-note summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+.tip-note-title { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.tip-note-category { padding: 3px 8px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--muted); font-size: 12px; }
+.tip-note-chevron { flex-shrink: 0; color: var(--muted); }
+.tip-note[open] .tip-note-chevron { transform: rotate(90deg); }
+.tip-note-body { display: grid; gap: 12px; padding: 14px 15px; border-top: 1px solid var(--border); }
+.tip-note-body p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.tips-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.tips-empty { display: grid; justify-items: center; gap: 8px; padding: 34px 16px; text-align: center; }
+.tips-empty svg { color: var(--primary-text); }
+.tips-empty h2 { font-size: 18px; }
+.tips-empty p { color: var(--muted); }
+.themed-dialog.tips-dialog { width: min(600px, calc(100vw - 32px)); }
+.tips-form { display: grid; gap: 16px; padding: clamp(16px, 4vw, 26px); overflow-wrap: anywhere; }
+.tips-form h2 { font-size: 22px; }
+.tips-form > fieldset { display: grid; gap: 14px; min-width: 0; }
+.tips-form > fieldset > label, .tips-category-field { display: grid; gap: 6px; font-weight: 600; }
+.tips-form input[name='title'], .tips-form textarea { width: 100%; min-width: 0; font-weight: 400; }
+.tips-form textarea { resize: vertical; }
+.tips-search input:focus-visible, .tips-form :is(input[name='title'], textarea):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { AppReadyContext } from '../context/AppReadyContext';
 import useFinance from '../hooks/useFinance';
 import Button from '../components/Button';
@@ -14,6 +14,7 @@ import FinanceGoals from '../components/finance/FinanceGoals';
 import MoveMoney from '../components/finance/MoveMoney';
 import FinanceBudgets from '../components/finance/FinanceBudgets';
 import FinanceRecurring from '../components/finance/FinanceRecurring';
+import SavingsChallenge from '../components/finance/SavingsChallenge';
 import OwedPanel from '../components/finance/OwedPanel';
 import CategoryPanel from '../components/finance/CategoryPanel';
 import { date, todayInKarachi } from '../utils/dates';
@@ -28,11 +29,13 @@ export default function Finance() {
   const [moneyFlow, setMoneyFlow] = useState(null);
   const [owedOpen, setOwedOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [challengeReady, setChallengeReady] = useState(false);
   const finance = useFinance(month, filters, owedOpen);
   const overview = finance.overview.data;
   const today = overview?.today || todayInKarachi();
   const selectedMonth = month || overview?.month;
-  useEffect(() => { if (!finance.overview.loading && !finance.categories.loading) ready(); }, [finance.overview.loading, finance.categories.loading, ready]);
+  const initialContentReady = headerTarget && challengeReady && !finance.overview.loading && !finance.categories.loading && !finance.log.loading;
+  useLayoutEffect(() => { if (initialContentReady) ready(); }, [initialContentReady, ready]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 4500); return () => clearTimeout(timer); }, [notice]);
   function changeMonth(amount) {
     setMonth(date(`${selectedMonth}-01`).add(amount, 'month').format('YYYY-MM'));
@@ -51,6 +54,7 @@ export default function Finance() {
     <section className="card finance-quick-add" aria-labelledby="finance-quick-add-title"><h2 id="finance-quick-add-title" className="sr-only">Quick add transaction</h2><FinanceState {...finance.categories} loading={finance.categories.loading && !finance.categories.data} label="categories">{finance.categories.data && <TransactionForm categories={finance.categories.data} today={today} busy={finance.busy} mutate={finance.mutate} onSaved={() => setNotice('Transaction added.')}/>}</FinanceState></section>
     <FinanceGoals resource={finance.overview} busy={finance.busy} mutate={finance.mutate} onMoveMoney={setMoneyFlow} onNotice={setNotice}/>
     <div className="finance-secondary-grid"><FinanceBudgets resource={finance.overview} busy={finance.busy} mutate={finance.mutate} onNotice={setNotice}/><FinanceRecurring resource={finance.overview} categories={finance.categories} revision={finance.revision} busy={finance.busy} mutate={finance.mutate} onNotice={setNotice}/></div>
+    <SavingsChallenge onReady={setChallengeReady}/>
     <Modal open={balancesOpen} label="Adjust starting balances" className="finance-dialog" onClose={() => { if (!finance.busy) setBalancesOpen(false); }}>{balancesOpen && overview && <StartingBalances settings={overview.settings} busy={finance.busy} mutate={finance.mutate} onClose={saved => { setBalancesOpen(false); if (saved) setNotice('Starting balances updated.'); }}/>}</Modal>
     <Modal open={Boolean(moneyFlow)} label="Move money" className="finance-dialog" onClose={() => { if (!finance.busy) setMoneyFlow(null); }}>{moneyFlow && (overview ? <MoveMoney initial={moneyFlow} overview={overview} busy={finance.busy} refreshing={finance.overview.loading} mutate={finance.mutate} retry={finance.overview.retry} onClose={saved => { setMoneyFlow(null); if (saved) setNotice('Money moved.'); }}/> : <div className="finance-dialog-content"><h2>Move money</h2><FinanceState {...finance.overview} label="balances"/><Button variant="secondary" onClick={() => setMoneyFlow(null)}>Cancel</Button></div>)}</Modal>
     <Modal open={owedOpen} label="Manage owed items" className="finance-dialog finance-owed-dialog" onClose={() => { if (!finance.busy) setOwedOpen(false); }}>{owedOpen && <OwedPanel resource={finance.owed} today={today} busy={finance.busy} mutate={finance.mutate} onNotice={setNotice} onClose={() => setOwedOpen(false)}/>}</Modal>

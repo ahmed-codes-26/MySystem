@@ -1,24 +1,76 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export default function Modal({ open = true, children, onClose, label, className = '', style, initialFocus, animate = true }) {
-  const ref = useRef(null), content = useRef(children), previous = useRef(null), retainedLabel = useRef(label);
-  const [mounted,setMounted] = useState(open);
-  if(open) { content.current = children; retainedLabel.current = label; }
-  useEffect(() => {
-    if(open) {setMounted(true); return;}
-    if(!mounted) return;
-    const delay = !animate || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
-    const timer = setTimeout(() => {ref.current?.close(); setMounted(false); content.current = null; previous.current?.focus();},delay);
-    return () => clearTimeout(timer);
-  },[open,mounted]);
-  useEffect(() => {
-    if(!mounted) return;
-    previous.current = document.activeElement;
-    ref.current?.showModal();
-    if (initialFocus) ref.current?.querySelector(initialFocus)?.focus();
-    return () => {ref.current?.close(); previous.current?.focus();};
-  },[mounted]);
-  if(!mounted) return null;
-  return createPortal(<dialog ref={ref} style={style} className={`themed-dialog ${animate ? open ? 'modal-enter' : 'modal-exit' : ''} ${className}`} aria-label={retainedLabel.current} onCancel={event => {event.preventDefault(); event.stopPropagation(); onClose();}}>{content.current}</dialog>,document.body);
+export default function Modal({ open = true, children, onClose, onExited, label, className = '', style, initialFocus }) {
+  const ref = useRef(null);
+  const content = useRef(null);
+  const [present, setPresent] = useState(open);
+  const visible = open || present;
+  if (open) content.current = { children, label };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const dialog = ref.current;
+    if (!dialog.open) {
+      dialog.showModal();
+      if (initialFocus) dialog.querySelector(initialFocus)?.focus({ preventScroll: true });
+    }
+    setPresent(true);
+  }, [open, initialFocus]);
+
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const dialog = ref.current;
+    return () => { if (dialog.open) dialog.close(); };
+  }, [visible]);
+
+  useLayoutEffect(() => {
+    if (open || !present) return;
+    const dialog = ref.current;
+    let finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      dialog.close();
+      content.current = null;
+      setPresent(false);
+      onExited?.();
+    }
+    function finishWhenHidden() {
+      if (document.hidden) finish();
+    }
+    function finishAnimation(event) {
+      if (event.target === dialog && event.animationName === 'modal-disappear') finish();
+    }
+
+    const { animationName, animationDuration } = getComputedStyle(dialog);
+    if (animationName !== 'modal-disappear' || document.hidden) {
+      finish();
+      return;
+    }
+    const duration = Number.parseFloat(animationDuration) * (animationDuration.endsWith('ms') ? 1 : 1000);
+    const fallback = setTimeout(finish, duration + 70);
+    dialog.addEventListener('animationend', finishAnimation);
+    dialog.addEventListener('animationcancel', finishAnimation);
+    document.addEventListener('visibilitychange', finishWhenHidden);
+    return () => {
+      finished = true;
+      clearTimeout(fallback);
+      dialog.removeEventListener('animationend', finishAnimation);
+      dialog.removeEventListener('animationcancel', finishAnimation);
+      document.removeEventListener('visibilitychange', finishWhenHidden);
+    };
+  }, [open, present, onExited]);
+
+  if (!visible) return null;
+  function requestClose(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (open) onClose();
+  }
+  return createPortal(<dialog ref={ref} style={style} inert={!open}
+    className={`themed-dialog ${open ? 'modal-enter' : 'modal-exit'} ${className}`}
+    aria-label={content.current?.label} onCancel={requestClose} onKeyDown={event => {
+      if (event.key === 'Escape') requestClose(event);
+    }}>{content.current?.children}</dialog>, document.body);
 }

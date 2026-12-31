@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, send } from '../api/client';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
@@ -37,7 +37,7 @@ export default function Memories() {
     return () => request.abort();
   }, [retry]);
 
-  useEffect(() => { if (!library.loading) ready(); }, [library.loading, ready]);
+  useLayoutEffect(() => { if (!library.loading) ready(); }, [library.loading, ready]);
 
   useEffect(() => {
     if (!selection) return;
@@ -65,10 +65,10 @@ export default function Memories() {
     setSelection({ id: entry.id });
   }
 
-  function back() {
+  function back(restoreFocus = true) {
     setOpened(null);
     setSelection(null);
-    requestAnimationFrame(() => searchRef.current?.focus());
+    if (restoreFocus) requestAnimationFrame(() => searchRef.current?.focus());
   }
 
   async function save(id, input) {
@@ -88,7 +88,7 @@ export default function Memories() {
       await send(`${path}/${selectedId}`, 'DELETE');
       setLibrary(current => ({ ...current, entries: current.entries.filter(item => item.id !== selectedId) }));
       setRemoving(false);
-      back();
+      back(false);
     } catch (error) {
       setDeleteError(error.message);
     } finally {
@@ -116,7 +116,7 @@ export default function Memories() {
   return <div className="memories">
     <header className="memory-heading">
       <div><h1>Memories</h1><p>A place for the people and stories you want to remember.</p></div>
-      <Button variant="primary" disabled={Boolean(library.error)} onClick={() => setEditor({ kind: view })}>
+      <Button variant="primary" disabled={Boolean(library.error)} onClick={() => setEditor({ entry: { kind: view }, open: true })}>
         <Icon name="plus" size={17}/>{isPerson ? 'Add person' : 'Write story'}
       </Button>
     </header>
@@ -149,7 +149,7 @@ export default function Memories() {
       </section>
       <section className="memory-reader" ref={readerRef} tabIndex={-1} aria-label="Reading pane">
         {selection ? <>
-          <Button className="memory-back" variant="ghost" size="small" onClick={back}><Icon name="left" size={16}/>Back to {isPerson ? 'people' : 'stories'}</Button>
+          <Button className="memory-back" variant="ghost" size="small" onClick={() => back()}><Icon name="left" size={16}/>Back to {isPerson ? 'people' : 'stories'}</Button>
           {reading?.error ? <div className="memory-message">
             <p className="error-message" role="alert">{reading.error}</p>
             <Button onClick={() => setSelection({ id: selectedId })}>Retry</Button>
@@ -162,7 +162,7 @@ export default function Memories() {
                 {!isPerson && entry.happenedOn && <time className="memory-entry-meta" dateTime={entry.happenedOn}>{formatDate(entry.happenedOn)}</time>}
               </div>
               <div className="memory-entry-actions">
-                <Button variant="icon" aria-label={`Edit ${view}`} onClick={() => setEditor(entry)}><Icon name="edit" size={18}/></Button>
+                <Button variant="icon" aria-label={`Edit ${view}`} onClick={() => setEditor({ entry, open: true })}><Icon name="edit" size={18}/></Button>
                 <Button variant="icon" aria-label={`Delete ${view}`} onClick={() => { setDeleteError(''); setRemoving(true); }}><Icon name="trash" size={18}/></Button>
               </div>
             </div>
@@ -181,9 +181,9 @@ export default function Memories() {
         </div>}
       </section>
     </div>}
-    {editor && <MemoryEditor entry={editor} people={people} close={() => setEditor(null)} save={save}/>}
-    {removing && <Modal label={isPerson ? 'Delete person' : 'Delete story'} className="memory-dialog memory-dialog--confirm" initialFocus="[data-cancel]" onClose={() => { if (!deleteBusy) setRemoving(false); }}>
-      <div className="memory-form card">
+    {editor && <MemoryEditor {...editor} people={people} close={() => setEditor(current => ({ ...current, open: false }))} onExited={() => setEditor(null)} save={save}/>}
+    <Modal open={removing} label={isPerson ? 'Delete person' : 'Delete story'} className="memory-dialog memory-dialog--confirm" initialFocus="[data-cancel]" onClose={() => { if (!deleteBusy) setRemoving(false); }} onExited={() => { if (!selection) searchRef.current?.focus(); }}>
+      {removing && <div className="memory-form card">
         <h2>{isPerson ? 'Delete this person?' : 'Delete this story?'}</h2>
         <p>{isPerson ? 'This removes the profile and its biography. Stories linked to this person stay in your journal.' : 'This permanently removes the story from your journal.'}</p>
         {deleteError && <p className="error-message" role="alert">{deleteError}</p>}
@@ -191,7 +191,7 @@ export default function Memories() {
           <Button data-cancel disabled={deleteBusy} onClick={() => setRemoving(false)}>Cancel</Button>
           <Button variant="destructive" confirm loading={deleteBusy} onClick={remove}>Delete {view}</Button>
         </div>
-      </div>
-    </Modal>}
+      </div>}
+    </Modal>
   </div>;
 }
