@@ -90,16 +90,24 @@ financeRouter.get('/transactions', async (req, res) => {
   res.json(result);
 });
 financeRouter.post('/transactions', write(async (req, session, settings) => {
-  const data = schema.transaction.parse(req.body), category = await categoryFor(data.categoryId, data.type, session);
-  const item = (await Transaction.create([{ ...data, categoryNameSnapshot: category.name }], { session }))[0];
+  const data = schema.transaction.parse(req.body);
+  const category = data.categoryId ? await categoryFor(data.categoryId, data.type, session) : undefined;
+  const item = (await Transaction.create([{ ...data, categoryNameSnapshot: category?.name }], { session }))[0];
   await reconcileGoals(session, settings); return clean(item);
 }, 201));
 financeRouter.patch('/transactions/:id', write(async (req, session, settings) => {
-  const changes = schema.transactionPatch.parse(req.body), item = await find(Transaction, req.params.id, session);
+  const { categoryId, ...changes } = schema.transactionPatch.parse(req.body);
+  const item = await find(Transaction, req.params.id, session);
   if (item.type === 'transfer') throw financeError('Transfers cannot be edited.', 409);
-  if (item.recurringId && changes.type === 'income') throw financeError('Recurring payments must remain expenses.');
-  const category = await categoryFor(changes.categoryId || item.categoryId, changes.type || item.type, session, item.categoryId);
-  if (changes.categoryId && changes.categoryId !== item.categoryId) item.categoryNameSnapshot = category.name;
+  const type = changes.type ?? item.type;
+  if (item.recurringId && type === 'income') throw financeError('Recurring payments must remain expenses.');
+  const nextCategoryId = categoryId ?? (type === item.type ? item.categoryId : undefined);
+  if (type === 'expense' && !nextCategoryId) throw financeError('Choose a category.');
+  const category = nextCategoryId ? await categoryFor(nextCategoryId, type, session, item.categoryId) : undefined;
+  if (category?.id !== item.categoryId) {
+    item.categoryId = category?.id;
+    item.categoryNameSnapshot = category?.name;
+  }
   Object.assign(item, changes); await item.save({ session });
   await reconcileGoals(session, settings); return clean(item);
 }));

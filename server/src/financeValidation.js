@@ -13,7 +13,7 @@ const patch = schema => schema.partial().refine(value => Object.keys(value).leng
 export function financeSchemas(today) {
   const date = z.string().refine(value => { try { assertDate(value, today()); return true; } catch { return false; } });
   const category = z.object({ name, kind: z.enum(['expense', 'income']), order: order.optional() }).strict();
-  const transaction = z.object({ type: z.enum(['expense', 'income']), amount: money, date, categoryId: identifier, note: note.optional() }).strict();
+  const transaction = z.object({ type: z.enum(['expense', 'income']), amount: money, date, categoryId: identifier.optional(), note: note.optional() }).strict();
   const goal = z.object({ name, targetAmount: money, order: order.optional() }).strict();
   const recurring = z.object({ name, amount: money, categoryId: identifier, dueDay: z.number().int().min(1).max(31), isActive: z.boolean().optional() }).strict();
   const owed = z.object({ person: name, direction: z.enum(['i_owe', 'owed_to_me']), amount: money, note: note.optional(), createdOn: date.optional() }).strict();
@@ -22,7 +22,9 @@ export function financeSchemas(today) {
     settings: z.object({ openingAvailable: balance, openingSavings: balance, setupCompleted: z.boolean().optional() }).strict(),
     monthQuery: z.object({ month: month.optional() }).strict(),
     logQuery: z.object({ month: z.union([month, z.literal('all')]).optional(), category: identifier.optional(), type: z.enum(['expense', 'income', 'transfer']).optional(), search: z.string().trim().max(1000).optional(), page: z.string().regex(/^[1-9]\d{0,5}$/).transform(Number).optional() }).strict(),
-    category, categoryPatch: patch(category), transaction, transactionPatch: patch(transaction),
+    category, categoryPatch: patch(category),
+    transaction: transaction.refine(({ type, categoryId }) => type === 'income' || Boolean(categoryId), { path: ['categoryId'], message: 'Choose a category.' }),
+    transactionPatch: patch(transaction),
     transfer: z.discriminatedUnion('bucket', [
       z.object({ bucket: z.literal('savings'), direction: z.enum(['in', 'out']), amount: money, date, note: note.optional() }).strict(),
       z.object({ bucket: z.literal('goal'), goalId: identifier, direction: z.enum(['in', 'out']), amount: money, date, note: note.optional() }).strict(),

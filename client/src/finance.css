@@ -36,6 +36,7 @@
 .finance-page .finance-quick-add { overflow: visible; }
 .finance-transaction-form fieldset, .finance-balance-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .finance-quick-fields { display: grid; grid-template-columns: auto minmax(85px, .7fr) minmax(110px, .85fr) minmax(100px, 1.4fr) auto auto; align-items: center; gap: 10px; }
+.finance-quick-fields:where(.finance-income-fields) { grid-template-columns: auto minmax(85px, .7fr) minmax(100px, 1.4fr) auto auto; }
 .finance-type-toggle { display: flex; align-items: center; gap: 2px; padding: 2px; background: var(--border); border-radius: 7px; }
 .finance-type-toggle .btn { padding: 0 10px; font-size: 11px; }
 .finance-page .app-select, .finance-dialog .app-select { min-width: 0; width: 100%; flex-shrink: 1; }
@@ -82,6 +83,7 @@
 .finance-edit-form { display: flex; flex-direction: column; gap: 14px; }
 .finance-edit-form .finance-quick-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .finance-edit-form .finance-type-toggle, .finance-edit-form .finance-note-label { grid-column: 1 / -1; }
+.finance-edit-form .finance-income-fields > .finance-amount-label { grid-column: 1 / -1; }
 .finance-notice { min-height: 18px; font-size: 12px; color: var(--success); }
 .finance-stat-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; min-height: 32px; }
 .finance-stat-heading .btn { font-size: 10px; padding: 0; }
@@ -166,6 +168,7 @@
   .finance-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .finance-quick-fields { grid-template-columns: auto minmax(90px, 1fr) minmax(130px, 1fr); }
   .finance-note-label { grid-column: 1; }
+  .finance-income-fields :where(.finance-note-label) { grid-column: auto; }
   .finance-log-filters { margin-left: 0; }
   .finance-secondary-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -189,6 +192,7 @@
   .finance-quick-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
   .finance-quick-fields .finance-type-toggle { grid-column: 1 / -1; width: max-content; }
   .finance-quick-fields .finance-note-label { grid-column: 1 / -1; }
+  .finance-income-fields > .finance-amount-label { grid-column: 1 / -1; }
   .finance-quick-fields > .date-trigger { grid-column: 1; }
   .finance-quick-fields > .btn--primary { grid-column: 2; }
   .finance-page .theme-options, .finance-dialog .theme-options { left: 0; right: 0; width: 100%; min-width: 0; max-width: 100%; }

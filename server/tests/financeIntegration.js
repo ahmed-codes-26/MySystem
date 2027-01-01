@@ -122,6 +122,35 @@ try {
   assert.equal(firstPage.total, 22);
   assert.equal(new Set([...firstPage.items, ...secondPage.items].map(item => item.id)).size, 22);
   assert.equal((await request('/overview')).spentThisMonth, 30);
+
+  const incomeCategories = categories.filter(category => category.kind === 'income');
+  for (const category of incomeCategories) await request(`/categories/${category.id}/archive`, 'POST');
+  const legacyIncome = firstPage.items[0];
+  const editedLegacyIncome = await request(`/transactions/${legacyIncome.id}`, 'PATCH', { type: 'income', note: 'Edited legacy income' });
+  assert.equal(editedLegacyIncome.categoryId, legacyIncome.categoryId);
+  assert.equal(editedLegacyIncome.categoryNameSnapshot, legacyIncome.categoryNameSnapshot);
+
+  const availableBeforeIncome = (await request('/overview')).available;
+  const uncategorized = await request('/transactions', 'POST', { type: 'income', amount: 25, date }, 201);
+  assert.equal(uncategorized.categoryId, undefined);
+  assert.equal(uncategorized.categoryNameSnapshot, undefined);
+  assert.equal((await request('/overview')).available, availableBeforeIncome + 25);
+  const incomePath = `/transactions/${uncategorized.id}`;
+  const editedIncome = await request(incomePath, 'PATCH', { amount: 30, note: 'No category required' });
+  assert.equal(editedIncome.amount, 30);
+  assert.equal(editedIncome.categoryId, undefined);
+  await request(incomePath, 'PATCH', { type: 'expense' }, 400);
+  const convertedExpense = await request(incomePath, 'PATCH', { type: 'expense', categoryId: bills });
+  assert.equal(convertedExpense.categoryId, bills);
+  const convertedIncome = await request(incomePath, 'PATCH', { type: 'income' });
+  assert.equal(convertedIncome.categoryId, undefined);
+  assert.equal(convertedIncome.categoryNameSnapshot, undefined);
+  const savedIncome = (await request('/transactions?type=income&search=No+category+required')).items[0];
+  assert.equal(savedIncome.id, uncategorized.id);
+  assert.equal(savedIncome.categoryId, undefined);
+  assert.equal(savedIncome.categoryNameSnapshot, undefined);
+  await request(incomePath, 'DELETE');
+
   await request('/transactions?page=0', 'GET', undefined, 400);
   await request('/goals/missing', 'PATCH', { name: 'Missing' }, 404);
   if(process.argv.includes('--benchmark')){

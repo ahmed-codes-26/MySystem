@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FinanceTransaction } from '../src/financeModels.js';
 import { financeSchemas } from '../src/financeValidation.js';
 
 const schemas = financeSchemas(() => '2026-11-01');
@@ -10,6 +11,18 @@ test('strict Finance schemas reject client balances, metadata, decimals and futu
   assert.equal(schemas.transactionPatch.safeParse({}).success, false);
   assert.equal(schemas.transfer.safeParse({ bucket: 'savings', direction: 'in', amount: 10, date: expense.date, goalId: 'unexpected' }).success, false);
   assert.equal(schemas.transfer.safeParse({ bucket: 'goal', direction: 'in', amount: 10, date: expense.date }).success, false);
+});
+test('income can omit its category and expenses require one', async () => {
+  const fields = { amount: expense.amount, date: expense.date };
+  const income = { ...fields, type: 'income' };
+  assert.deepEqual(schemas.transaction.parse(income), income);
+  assert.equal(schemas.transaction.safeParse({ ...fields, type: 'expense' }).success, false);
+  assert.deepEqual(schemas.transactionPatch.parse({ type: 'income' }), { type: 'income' });
+
+  await new FinanceTransaction(income).validate();
+  await assert.rejects(new FinanceTransaction({ ...fields, type: 'expense' }).validate(), { name: 'ValidationError' });
+  await assert.rejects(new FinanceTransaction({ ...income, categoryId: 'income' }).validate(), { name: 'ValidationError' });
+  await assert.rejects(new FinanceTransaction({ ...income, categoryNameSnapshot: 'Income' }).validate(), { name: 'ValidationError' });
 });
 test('queries are bounded and unknown fields are rejected', () => {
   for (const query of [{ page: '0' }, { page: '-1' }, { page: '1.5' }, { page: '1000000' }, { month: '2026-13' }, { type: 'invalid' }, { unexpected: '1' }]) assert.equal(schemas.logQuery.safeParse(query).success, false);

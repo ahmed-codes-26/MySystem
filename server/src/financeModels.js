@@ -35,7 +35,8 @@ transaction.pre('validate', function () {
     for (const field of ['categoryId', 'categoryNameSnapshot', 'recurringId', 'recurringPeriod']) if (this[field] != null) this.invalidate(field, 'Transfers cannot have categories or recurring metadata.');
     if (this.bucket === 'savings' && this.goalId != null) this.invalidate('goalId', 'Savings cannot reference a goal.');
   } else {
-    if (!this.categoryId || !this.categoryNameSnapshot) this.invalidate('categoryId', 'A category and name snapshot are required.');
+    const hasCategory = Boolean(this.categoryId);
+    if ((!hasCategory && this.type === 'expense') || hasCategory !== Boolean(this.categoryNameSnapshot)) this.invalidate('categoryId', 'Expenses require a category, and every category requires a name snapshot.');
     for (const field of ['bucket', 'direction', 'goalId']) if (this[field] != null) this.invalidate(field, 'Only transfers can reference buckets.');
     if ((this.recurringId != null) !== (this.recurringPeriod != null) || (this.recurringId != null && this.type !== 'expense')) this.invalidate('recurringId', 'Recurring metadata must be paired on an expense.');
   }
