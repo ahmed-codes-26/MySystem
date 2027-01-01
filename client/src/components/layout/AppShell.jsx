@@ -25,7 +25,7 @@ export default function AppShell({ children }) {
       <Sidebar open={open} close={() => setOpen(false)}/>
     </div>
     <div className={`shell-boot-content ${loading ? 'booting' : 'boot-ready'}`} inert={loading} aria-hidden={loading || undefined}>
-      <div className="app-main" ref={main}>
+      <div className={`app-main${pathname === '/passwords' ? ' app-main--passwords' : ''}`} ref={main}>
         <header className="topbar"><div className="nav-main flex items-center gap-3">
           <Button variant="icon" className="menu-button" onClick={() => setOpen(!open)} aria-label="Toggle navigation" aria-expanded={open}><Icon name="menu"/></Button>
           <span className="mobile-brand">My<span>System</span></span>
